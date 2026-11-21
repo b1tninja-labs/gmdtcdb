@@ -1,33 +1,85 @@
 """Regenerate data/dtc_names.json from the Voltage app's classes.dex.
 
-Thin command-line wrapper over :mod:`gmdtcdb.dexextract`. Run it in isolated mode,
-passing the APK (untrusted owner material, kept out of this repository) and the output
-path as arguments::
+The third-party Voltage app (``io.tripovan.voltage`` v2.3.0) ships its GM DTC-name table as a
+single newline-delimited string constant in the DEX string pool, each entry ``CODE;DESCRIPTION``.
+This standalone script parses the DEX string pool (string_ids -> string_data_item: a ULEB128
+length then NUL-terminated MUTF-8), finds every ``CODE;DESCRIPTION`` entry, and writes them as
+JSON for the crate to embed.
 
-    python -I tools/extract_dtc_table.py D:/Research/voltage/installed-2.3.0/base.apk gmdtcdb/data/dtc_names.json
+It is not part of the Rust crate; it is the provenance tool. Run it in isolated mode, passing the
+APK (untrusted owner material, kept out of this repository) and the output path as arguments::
 
-Only DTC code/description strings are emitted; no VIN, order id, or other owner data is
-read or written. The run prints the per-prefix totals, which must match the counts
-documented in volt docs/GM-DTC-REFERENCE.md (841 total: P 309, B 139, C 63, U 330).
+    python -I tools/extract_dtc_table.py D:/Research/voltage/installed-2.3.0/base.apk data/dtc_names.json
+
+Only DTC code/description strings are emitted; no VIN, order id, or other owner data is read or
+written. The run prints the per-prefix totals, which must match the counts documented in volt
+docs/GM-DTC-REFERENCE.md (841 total: P 309, B 139, C 63, U 330).
 """
 
 from __future__ import annotations
 
 import json
-import pathlib
+import re
+import struct
 import sys
+import zipfile
 
-# Make the sibling package importable when run from the project root with -I.
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+# A DTC name entry: a display code, ';', then its description up to the newline that separates
+# entries. Some rows are packed as a shared-description group ("C0010 C0019 ... C001D;<desc>"); only
+# the semicolon-terminated code is the named entry, which reproduces the documented 841-code total.
+ENTRY_RE = re.compile(r"([PBCU][0-9A-F]{4});([^\n]*)")
 
-from gmdtcdb import dexextract
+
+def read_uleb128(buf: bytes, pos: int) -> tuple[int, int]:
+    result = 0
+    shift = 0
+    while True:
+        byte = buf[pos]
+        pos += 1
+        result |= (byte & 0x7F) << shift
+        if not byte & 0x80:
+            return result, pos
+        shift += 7
+
+
+def dex_strings(dex: bytes) -> list[str]:
+    """Every string in a DEX file's string pool, decoded from MUTF-8."""
+    if dex[:4] != b"dex\n":
+        raise ValueError("not a DEX file")
+    (string_ids_size,) = struct.unpack_from("<I", dex, 56)
+    (string_ids_off,) = struct.unpack_from("<I", dex, 60)
+    out: list[str] = []
+    for i in range(string_ids_size):
+        (data_off,) = struct.unpack_from("<I", dex, string_ids_off + i * 4)
+        _utf16_len, pos = read_uleb128(dex, data_off)
+        end = dex.index(b"\x00", pos)
+        try:
+            # DTC descriptions are plain ASCII/Latin; MUTF-8 diverges from UTF-8 only for NUL and
+            # supplementary chars, so a decode failure is never a DTC entry.
+            out.append(dex[pos:end].decode("utf-8"))
+        except UnicodeDecodeError:
+            continue
+    return out
+
+
+def extract(apk_path: str) -> dict[str, str]:
+    """The sorted ``code -> description`` DTC-name table from an APK's ``classes.dex``."""
+    with zipfile.ZipFile(apk_path) as archive:
+        dex = archive.read("classes.dex")
+    table: dict[str, str] = {}
+    for pool_string in dex_strings(dex):
+        for match in ENTRY_RE.finditer(pool_string):
+            code, description = match.group(1), match.group(2).strip()
+            if code not in table:
+                table[code] = description
+    return dict(sorted(table.items()))
 
 
 def main(argv: list[str]) -> int:
     if len(argv) != 3:
         print(__doc__)
         return 2
-    table = dexextract.extract(argv[1])
+    table = extract(argv[1])
     with open(argv[2], "w", encoding="utf-8", newline="\n") as handle:
         json.dump(table, handle, ensure_ascii=False, indent=1, sort_keys=True)
         handle.write("\n")

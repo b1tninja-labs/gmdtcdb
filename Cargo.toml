@@ -1,0 +1,22 @@
+[package]
+name = "gmdtcdb"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "The full GM Diagnostic Trouble Code database for the Chevrolet Volt: the 841-code DTC-name table joined to GM 17OBDG01, with a query interface and the DTC display/on-wire format model"
+license = "Apache-2.0"
+readme = "README.md"
+publish = false # remove once the name is confirmed free: python names.py --crates gmdtcdb
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+
+[dependencies]
+# Parses the embedded DTC-name table (data/dtc_names.json). The table carries non-ASCII
+# descriptions, so a real JSON parser is used rather than a hand-rolled split.
+serde_json = "1.0"

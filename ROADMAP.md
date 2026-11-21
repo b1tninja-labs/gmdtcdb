@@ -1,67 +1,61 @@
-# Obligations and their evidence
+# gmdtcdb roadmap
 
-Every obligation `gmdtcdb` has taken on, with an honest status against the code.
+`gmdtcdb` is the full GM Diagnostic Trouble Code database for the Chevrolet Volt: the 841-code
+DTC-name table extracted from the third-party Voltage app's `classes.dex`, joined to GM's
+`17OBDG01 Hybrid Diagnostics` fault-code set, with a query interface and the DTC display/on-wire
+format model. It is the DTC-database layer a live diagnostic tool consults; it opens no bus.
 
-**The honesty rule:** a row reads `[ok]` only when the test named in its Evidence cell exists and would fail if the
-behaviour regressed. `tests/test_roadmap_rows.py` resolves every `[ok]` row's test and every callable the matrix
-names.
+Rows are `Status | Obligation | Anchor | Test`, the grammar `projecthub sync` reads for Rust
+projects. This repository is registered there as tooling, public at
+<https://github.com/b1tninja-labs/gmdtcdb>, with `publish = false`.
 
-Legend: `[ok]` implemented and pinned by a named test — `[part]` partial, what is missing stated — `[ ]` not built —
-`[no]` deliberate non-goal, with the reason.
+Status:
 
-The DTC-name table is extracted from the third-party Voltage app's `classes.dex`; the cross-reference and the
-aggregate counts come from `volt` `docs/GM-DTC-REFERENCE.md` (read-only). The two-byte DTC packing follows SAE J2012
-/ ISO 15031-6, neither of which is in `primarysource`, so it is marked unverified (`docs/iso-map.md`).
+- `[ok]` the named test exists and passed on 2026-11-21.
+- `[open]` not built.
+- `[no]` a deliberate non-goal until the named document is imported.
 
-## 1. Matrix
+## The DTC format model
 
-### The DTC format model
+| Status | Obligation | Anchor | Test |
+|---|---|---|---|
+| [ok] | Map a DTC's leading letter to its category (P powertrain / C chassis / B body / U network) | `src/model.rs`; SAE J2012 convention | `model::category_from_leading_letter` |
+| [ok] | Accept a well-formed display code and reject a malformed one, case-insensitively | `src/model.rs` | `model::is_display_code_is_case_insensitive`; `model::category_rejects_a_non_code` |
+| [ok] | Pack a display code into its two on-wire bytes (conventional SAE J2012 / ISO 15031-6; unverified) | `docs/iso-map.md` | `model::encode_matches_the_conventional_packing`; `model::encode_rejects_an_unpackable_first_digit` |
+| [ok] | Unpack two on-wire bytes, inverting `encode` for every code, and reject a non-two-byte input | `docs/iso-map.md` | `model::encode_decode_round_trips_every_code`; `model::decode_requires_two_bytes` |
+| [ok] | Name the ISO 14229-1 DTC service ids `0x19` ReadDTCInformation and `0x14` ClearDiagnosticInformation | `iso:14229-1@2013§11.3`, `iso:14229-1@2013§11.2`; `docs/iso-map.md` | `model::the_dtc_service_ids_are_the_iso_14229_values` |
 
-| Id | Obligation | Spec | Status | Evidence |
-|---|---|---|---|---|
-| `gd.model.category` | `model.category_of()` maps the leading letter to powertrain/chassis/body/network | SAE J2012 convention | `[ok]` | `tests/test_model.py::test_category_from_leading_letter` |
-| `gd.model.validate` | `model.is_display_code()` accepts a well-formed code and rejects a malformed one | SAE J2012 convention | `[ok]` | `tests/test_model.py::test_is_display_code` |
-| `gd.model.encode` | `model.encode()` packs a display code to its two on-wire bytes (unverified format) | SAE J2012 / ISO 15031-6 | `[ok]` | `tests/test_model.py::test_encode_matches_the_conventional_packing` |
-| `gd.model.decode` | `model.decode()` unpacks two on-wire bytes, inverting `encode()` for every code | SAE J2012 / ISO 15031-6 | `[ok]` | `tests/test_model.py::test_encode_decode_round_trips_every_code` |
-| `gd.model.services` | `model.category_of()` sits beside the ISO 14229-1 `0x19`/`0x14` DTC service ids | ISO 14229-1:2013 §11.3/§11.2 | `[ok]` | `tests/test_model.py::test_the_dtc_service_ids_are_the_iso_14229_values` |
+## The dataset and its query interface
 
-### The dataset and its query interface
+| Status | Obligation | Anchor | Test |
+|---|---|---|---|
+| [ok] | Load all 841 app DTC-name codes from the embedded `data/dtc_names.json` | `data/dtc_names.json` | `database::the_full_table_loads_all_841_codes` |
+| [ok] | Join name, category and 17OBDG01 coverage for one code | `docs/GM-DTC-REFERENCE.md` (volt) | `database::get_joins_name_category_and_coverage` |
+| [ok] | Leave 17OBDG01 membership unknown (`None`) for a code the cross-reference does not document — never guess | `docs/GM-DTC-REFERENCE.md` (volt) | `database::a_code_not_in_the_crossref_has_unknown_coverage` |
+| [ok] | Return each category, and the per-prefix counts match the documented source | `docs/GM-DTC-REFERENCE.md` (volt) | `database::by_category_counts_match_the_source_totals` |
+| [ok] | Return exactly the documented-present subset for 17OBDG01, and the documented-absent subset | `docs/GM-DTC-REFERENCE.md` (volt) | `database::in_17obdg01_returns_only_documented_present`; `database::not_in_17obdg01_returns_only_documented_absent` |
+| [ok] | Confirm every cross-reference code exists in the name table | `docs/GM-DTC-REFERENCE.md` (volt) | `database::every_crossref_code_exists_in_the_name_table` |
 
-| Id | Obligation | Spec | Status | Evidence |
-|---|---|---|---|---|
-| `gd.db.load` | `database.Database.load()` loads all 841 app DTC-name codes from the packaged data file | app `classes.dex` | `[ok]` | `tests/test_database.py::test_the_full_table_loads_all_841_codes` |
-| `gd.db.get` | `database.Database.get()` joins name, category and 17OBDG01 coverage for one code | app table + 17OBDG01 | `[ok]` | `tests/test_database.py::test_get_joins_name_category_and_coverage` |
-| `gd.db.unknown` | `database.Database.get()` returns `None` coverage for a code the cross-reference does not document | GM-DTC-REFERENCE.md | `[ok]` | `tests/test_database.py::test_a_code_not_in_the_crossref_has_unknown_coverage` |
-| `gd.db.category` | `database.Database.by_category()` returns each category and the per-prefix counts match the source | GM-DTC-REFERENCE.md | `[ok]` | `tests/test_database.py::test_by_category_counts_match_the_source_totals` |
-| `gd.db.obdg01` | `database.Database.in_17obdg01()` returns exactly the documented-present subset | GM-DTC-REFERENCE.md | `[ok]` | `tests/test_database.py::test_in_17obdg01_returns_only_documented_present` |
-| `gd.db.join` | `database.Database.get()` confirms every cross-reference code exists in the name table | app table + GM-DTC-REFERENCE.md | `[ok]` | `tests/test_database.py::test_every_crossref_code_exists_in_the_name_table` |
+## The sourced counts and the embedded data
 
-### The sourced counts and the data file
+| Status | Obligation | Anchor | Test |
+|---|---|---|---|
+| [ok] | Carry the documented app counts (841: P309/B139/C63/U330); the embedded file matches | `docs/GM-DTC-REFERENCE.md` (volt) | `counts::the_embedded_data_file_has_the_documented_per_prefix_counts`; `counts::the_app_count_constants_are_internally_consistent` |
+| [ok] | Record the 17OBDG01 fault-code count (1589) and the both-sources count (338) | `docs/GM-DTC-REFERENCE.md` (volt) | `counts::the_17obdg01_count_constants_are_internally_consistent`; `counts::the_in_both_count_constants_are_internally_consistent` |
+| [ok] | The embedded data carries DTC strings only — no VIN, email or phone | privacy boundary | `counts::the_data_file_carries_no_owner_identifiers` |
 
-| Id | Obligation | Spec | Status | Evidence |
-|---|---|---|---|---|
-| `gd.counts.app` | `crossref.app_counts()` returns the documented app per-prefix totals, which the shipped data file also carries (841: P309/B139/C63/U330) | GM-DTC-REFERENCE.md | `[ok]` | `tests/test_counts.py::test_the_shipped_data_file_has_the_documented_per_prefix_counts` |
-| `gd.counts.obdg01` | `crossref.obdg01_counts()` returns the documented 1589 17OBDG01 fault codes (P1442/C80/U64/B3) | GM-DTC-REFERENCE.md | `[ok]` | `tests/test_counts.py::test_the_17obdg01_count_constants_are_internally_consistent` |
-| `gd.counts.both` | `crossref.in_both_counts()` returns the documented 338 codes present in both sources (P269/U49/C20) | GM-DTC-REFERENCE.md | `[ok]` | `tests/test_counts.py::test_the_in_both_count_constants_are_internally_consistent` |
-| `gd.data.clean` | `database.Database.load()` builds the dataset from a data file of DTC strings only — no VIN, email or phone | privacy boundary | `[ok]` | `tests/test_counts.py::test_the_data_file_carries_no_owner_identifiers` |
-| `gd.extract.entry` | `dexextract.parse_entries()` reads each `CODE;DESCRIPTION` from the packed pool string, taking the semicolon-terminated code in a shared group | app `classes.dex` | `[ok]` | `tests/test_extract.py::test_parse_entries_takes_the_semicolon_terminated_code_in_a_shared_group` |
+## The command line
 
-### The command line
+| Status | Obligation | Anchor | Test |
+|---|---|---|---|
+| [ok] | Render one DTC's name, category and 17OBDG01 coverage (`get`) | `src/cli.rs` | `cli::format_record_prints_name_category_and_coverage`; `cli::format_record_marks_an_undocumented_code` |
+| [ok] | List codes, filterable by category with a count, and by 17OBDG01 presence (`list`) | `src/cli.rs` | `cli::format_list_by_category_counts`; `cli::format_list_filtered_to_17obdg01_has_no_absent_or_unknown_rows` |
+| [ok] | Print the dataset totals beside the documented source aggregate counts (`counts`) | `docs/GM-DTC-REFERENCE.md` (volt) | `cli::format_counts_reports_the_source_totals` |
 
-| Id | Obligation | Spec | Status | Evidence |
-|---|---|---|---|---|
-| `gd.cli.get` | `cli.main()` `get` prints an entry's name, category and 17OBDG01 coverage | — | `[ok]` | `tests/test_cli.py::test_get_prints_name_category_and_coverage` |
-| `gd.cli.list` | `cli.main()` `list --category` filters and counts; `--in-17obdg01` keeps only present codes | — | `[ok]` | `tests/test_cli.py::test_list_filtered_to_17obdg01` |
-| `gd.cli.counts` | `cli.main()` `counts` prints the dataset and the source aggregate totals | GM-DTC-REFERENCE.md | `[ok]` | `tests/test_cli.py::test_counts_reports_the_source_totals` |
-| `gd.cli.codec` | `cli.main()` `encode`/`decode` round-trips a display code through its on-wire bytes | SAE J2012 / ISO 15031-6 | `[ok]` | `tests/test_cli.py::test_encode_and_decode_round_trip` |
+## Not built / deferred
 
-## 2. Not built / deferred
-
-- `gd.obdg01.full` — The exact per-code membership of all ~338 codes present in both sources. `[ ]` Only the
-  spot-verified ~46-row subset in `volt` `docs/GM-DTC-REFERENCE.md` is documented one by one; the aggregate counts
-  are known (`crossref.IN_BOTH_COUNTS`) but the full membership is not asserted. Closing it needs a code-level join
-  of all 841 app codes against a parsed `17OBDG01 Hybrid Diagnostics` fault-code index (not yet extracted).
-- `gd.obdg01.monitor` — The GM monitor strategy / malfunction criteria text per code, read from `17OBDG01` through
-  the `primarysource` `gm_*` tools. `[ ]` Only a one-line gist is carried for the documented subset.
-- `gd.format.verified` — Confirm `model.encode`/`decode` against SAE J2012 / ISO 15031-6. `[no]` for now: neither
-  document is in `primarysource` (`iso_docs` lists 15031-3 only), so the packing stays marked unverified.
+| Status | Obligation | Anchor | Test |
+|---|---|---|---|
+| [open] | Assert the exact per-code membership of all ~338 codes present in both sources (only the spot-verified ~46-row subset is documented one by one) | `docs/GM-DTC-REFERENCE.md` (volt) | none |
+| [open] | Carry GM's monitor-strategy / malfunction-criteria text per code, read from 17OBDG01 via `primarysource` `gm_*` | `17OBDG01 Hybrid Diagnostics` | none |
+| [no] | Confirm `encode`/`decode` against SAE J2012 / ISO 15031-6: neither document is in `primarysource`, so the packing stays marked unverified | `docs/iso-map.md` | none |
