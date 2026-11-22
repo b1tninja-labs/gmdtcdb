@@ -2,15 +2,16 @@
 //!
 //! [`Database::load`] parses the full 841-code app DTC-name table embedded from
 //! `data/dtc_names.json` and joins each code to its `17OBDG01` membership (embedded from
-//! `data/obdg01_members.json`) and, where documented, a GM monitor gist from [`crate::crossref`].
-//! Query by code, by category, or by presence in `17OBDG01`.
+//! `data/obdg01_members.json`) and a GM monitor gist. Query by code, by category, or by presence in
+//! `17OBDG01`.
 //!
 //! `in_17obdg01` is known for every code. The membership list is *derived from GM's
 //! `17OBDG01 Hybrid Diagnostics` itself*: every app code whose DTC token appears in that document
 //! (see [`crate::crossref`] and `tools/extract_obdg01_membership.py`), so the join is `true`/`false`
-//! for all 841 codes rather than a spot-verified subset. Nothing is guessed. The per-code GM monitor
-//! gist in `gm_note` is still carried only for the spot-verified [`crate::crossref::CROSSREF`] rows;
-//! it is empty elsewhere.
+//! for all 841 codes rather than a spot-verified subset. Nothing is guessed. The `gm_note` gist is
+//! the hand-verified [`crate::crossref::CROSSREF`] line where present, otherwise GM's own
+//! `Monitor Strategy Description` extracted from `17OBDG01` (`data/obdg01_notes.json`); it covers
+//! most members and is empty for the rest.
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -26,6 +27,11 @@ const DTC_NAMES_JSON: &str = include_str!("../data/dtc_names.json");
 /// Diagnostics`, derived by `tools/extract_obdg01_membership.py`.
 const OBDG01_MEMBERS_JSON: &str = include_str!("../data/obdg01_members.json");
 
+/// The embedded per-code GM monitor gist (`code -> one-line description`), extracted from the
+/// `Monitor Strategy Description` column of `17OBDG01` (see `docs/sources.md`). Covers most members;
+/// a curated [`crate::crossref`] gist, where present, is preferred over it.
+const OBDG01_NOTES_JSON: &str = include_str!("../data/obdg01_notes.json");
+
 /// One joined record: the app name, its category, and its 17OBDG01 coverage.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DtcRecord {
@@ -38,8 +44,9 @@ pub struct DtcRecord {
     /// Whether GM's `17OBDG01 Hybrid Diagnostics` documents the code. Known for every code: the
     /// code's DTC token appears (`true`) or does not appear (`false`) in that document.
     pub in_17obdg01: bool,
-    /// A one-line gist of the GM monitor, for codes in the documented cross-reference subset.
-    /// Empty for codes outside that spot-verified subset.
+    /// A one-line gist of the GM monitor: the hand-verified [`crate::crossref`] gist where present,
+    /// otherwise GM's own `Monitor Strategy Description` extracted from `17OBDG01`. Empty for the
+    /// minority of codes neither source covers.
     pub gm_note: String,
 }
 
@@ -53,26 +60,32 @@ impl Database {
     /// Build the database from the embedded name table joined to the cross-reference.
     ///
     /// # Panics
-    /// Panics if the embedded `data/dtc_names.json` is not a JSON object of string values, the
-    /// embedded `data/obdg01_members.json` is not a JSON array of strings, or a name-table key is
-    /// not a well-formed DTC display code. All are impossible for the shipped data and are covered
-    /// by tests; a panic here would mean a data file was corrupted.
+    /// Panics if the embedded `data/dtc_names.json` or `data/obdg01_notes.json` is not a JSON object
+    /// of string values, `data/obdg01_members.json` is not a JSON array of strings, or a name-table
+    /// key is not a well-formed DTC display code. All are impossible for the shipped data and are
+    /// covered by tests; a panic here would mean a data file was corrupted.
     #[must_use]
     pub fn load() -> Self {
         let names: BTreeMap<String, String> =
             serde_json::from_str(DTC_NAMES_JSON).expect("embedded dtc_names.json is a string map");
         let members: BTreeSet<String> = serde_json::from_str(OBDG01_MEMBERS_JSON)
             .expect("embedded obdg01_members.json is a string array");
+        let notes: BTreeMap<String, String> = serde_json::from_str(OBDG01_NOTES_JSON)
+            .expect("embedded obdg01_notes.json is a string map");
         let xref: HashMap<&str, &crossref::CrossRef> =
             crossref::CROSSREF.iter().map(|row| (row.0, row)).collect();
         let mut by_code = BTreeMap::new();
         for (code, name) in names {
             let category = model::category_of(&code).expect("every embedded key is a display code");
+            // Prefer the concise, hand-verified crossref gist; else the GM-extracted monitor note.
+            let gm_note = xref
+                .get(code.as_str())
+                .map(|r| r.2.to_owned())
+                .or_else(|| notes.get(&code).cloned())
+                .unwrap_or_default();
             let record = DtcRecord {
                 in_17obdg01: members.contains(&code),
-                gm_note: xref
-                    .get(code.as_str())
-                    .map_or_else(String::new, |r| r.2.to_owned()),
+                gm_note,
                 category,
                 code: code.clone(),
                 name,

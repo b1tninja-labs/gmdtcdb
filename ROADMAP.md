@@ -43,6 +43,7 @@ Status:
 | [ok] | Carry the documented app counts (841: P309/B139/C63/U330); the embedded file matches | `docs/GM-DTC-REFERENCE.md` (volt) | `counts::the_embedded_data_file_has_the_documented_per_prefix_counts`; `counts::the_app_count_constants_are_internally_consistent` |
 | [ok] | Record the 17OBDG01 fault-code count (1589) and the both-sources count (338) | `docs/GM-DTC-REFERENCE.md` (volt); reproduced from `17OBDG01` by `tools/extract_obdg01_membership.py` | `counts::the_17obdg01_count_constants_are_internally_consistent`; `counts::the_in_both_count_constants_are_internally_consistent` |
 | [ok] | The embedded membership file is the 338 both-count codes, each a display code in the app table | `data/obdg01_members.json` | `counts::the_embedded_membership_file_matches_the_in_both_counts`; `counts::every_membership_code_is_a_display_code_in_the_name_table` |
+| [ok] | Carry a GM monitor gist per member, from 17OBDG01's `Monitor Strategy Description`, for member codes only and with no owner data | `data/obdg01_notes.json`; `17OBDG01 Hybrid Diagnostics` | `counts::the_embedded_notes_are_member_gists_only`; `database::a_member_without_a_curated_gist_gets_the_gm_extracted_note` |
 | [ok] | The embedded data carries DTC strings only — no VIN, email or phone | privacy boundary | `counts::the_data_file_carries_no_owner_identifiers` |
 
 ## The command line
@@ -57,5 +58,5 @@ Status:
 
 | Status | Obligation | Anchor | Test |
 |---|---|---|---|
-| [open] | Carry GM's monitor-strategy / malfunction-criteria text per code, read from 17OBDG01 via `primarysource` `gm_*` (the one-line gist is still only the spot-verified subset) | `17OBDG01 Hybrid Diagnostics` | none |
+| [open] | Carry GM's *full* per-code monitor criteria (malfunction criteria, thresholds, enable conditions) beyond the one-line gist; and a gist for the ~52 members neither source covers | `17OBDG01 Hybrid Diagnostics` | none |
 | [no] | Confirm `encode`/`decode` against SAE J2012 / ISO 15031-6: neither document is in `primarysource`, so the packing stays marked unverified | `docs/iso-map.md` | none |

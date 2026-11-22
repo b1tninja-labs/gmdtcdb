@@ -46,6 +46,19 @@ fn a_documented_absent_code_is_false() {
 }
 
 #[test]
+fn a_member_without_a_curated_gist_gets_the_gm_extracted_note() {
+    // C0558 is a member not in the spot-verified CROSSREF: its gm_note is GM's own monitor text.
+    let db = Database::load();
+    let record = db.get("C0558").unwrap();
+    assert!(record.in_17obdg01);
+    assert!(
+        record.gm_note.contains("Wheel Speed Sensor"),
+        "{:?}",
+        record.gm_note
+    );
+}
+
+#[test]
 fn a_co_documented_code_without_its_own_section_is_a_member() {
     // P0C04 has no summary-table section of its own in 17OBDG01, but its DTC token appears in the
     // document (inside a neighbouring section), so it is a member. Membership is "present in the

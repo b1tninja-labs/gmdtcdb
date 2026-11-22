@@ -11,6 +11,7 @@ use gmdtcdb::model;
 
 const DTC_NAMES_JSON: &str = include_str!("../data/dtc_names.json");
 const OBDG01_MEMBERS_JSON: &str = include_str!("../data/obdg01_members.json");
+const OBDG01_NOTES_JSON: &str = include_str!("../data/obdg01_notes.json");
 
 fn name_table() -> BTreeMap<String, String> {
     serde_json::from_str(DTC_NAMES_JSON).expect("data/dtc_names.json is a string map")
@@ -18,6 +19,10 @@ fn name_table() -> BTreeMap<String, String> {
 
 fn members() -> Vec<String> {
     serde_json::from_str(OBDG01_MEMBERS_JSON).expect("data/obdg01_members.json is a string array")
+}
+
+fn notes() -> BTreeMap<String, String> {
+    serde_json::from_str(OBDG01_NOTES_JSON).expect("data/obdg01_notes.json is a string map")
 }
 
 fn total(counts: &[crossref::PrefixCount]) -> u32 {
@@ -69,6 +74,28 @@ fn the_embedded_membership_file_matches_the_in_both_counts() {
     for (letter, expected) in crossref::IN_BOTH_COUNTS {
         let got = members.iter().filter(|c| c.starts_with(letter)).count();
         assert_eq!(got, expected as usize, "prefix {letter}");
+    }
+}
+
+#[test]
+fn the_embedded_notes_are_member_gists_only() {
+    let members: std::collections::BTreeSet<String> = members().into_iter().collect();
+    let notes = notes();
+    assert!(!notes.is_empty());
+    for (code, text) in &notes {
+        assert!(members.contains(code), "note for a non-member: {code}");
+        assert!(!text.trim().is_empty(), "empty note: {code}");
+        // GM monitor text only — no owner identifiers.
+        assert!(!text.contains('@'), "e-mail-like value in {code}: {text:?}");
+        let longest_digit_run = text
+            .split(|c: char| !c.is_ascii_digit())
+            .map(str::len)
+            .max()
+            .unwrap_or(0);
+        assert!(
+            longest_digit_run < 7,
+            "id-like digit run in {code}: {text:?}"
+        );
     }
 }
 

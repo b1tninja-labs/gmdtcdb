@@ -38,10 +38,11 @@ mirrors the DTC-format model independently so the dataset stands alone.
 
 ## 2. What this slice does not do
 
-- It does not carry GM's monitor-strategy / malfunction-criteria text per code (only a one-line gist
-  for the ~46-row spot-verified subset in `crossref`). That text is available through the
-  `primarysource` `gm_*` tools (deferred — `ROADMAP.md`). The per-code *membership* join, by
-  contrast, is complete: `data/obdg01_members.json` carries all 338 codes present in both sources.
+- It carries a one-line GM monitor gist per member (`data/obdg01_notes.json`, from 17OBDG01's
+  `Monitor Strategy Description` column, covering most members) but not GM's *full* per-code monitor
+  criteria — thresholds, enable conditions, malfunction criteria (deferred — `ROADMAP.md`). That full
+  text is reachable through the `primarysource` `gm_*` tools. The per-code *membership* join is
+  complete: `data/obdg01_members.json` carries all 338 codes present in both sources.
 - It opens no bus, implements no transport (that is `isotpkit`), and models no SecurityAccess. The
   live tool that consults this database is a separate crate.
 

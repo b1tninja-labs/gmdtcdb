@@ -41,9 +41,19 @@ the owner holds. Nothing here came from a live vehicle; the crate opens no bus a
   above from the primary source — and writes the 338 shared codes to `data/obdg01_members.json`, which
   the crate embeds so `Database` resolves `in_17obdg01` (`true`/`false`) for every code. A code is a
   member when it is *documented in* 17OBDG01, even where it has no summary-table section of its own
-  (e.g. `P0C04`, carried inside a neighbouring section). Still deferred (`ROADMAP.md`): GM's full
-  per-code monitor text — only a one-line gist for the spot-verified `crossref::CROSSREF` subset is
-  carried here.
+  (e.g. `P0C04`, carried inside a neighbouring section).
+- **GM monitor gist (`data/obdg01_notes.json`).** A one-line GM monitor description per member, taken
+  from the `Monitor Strategy Description` column of 17OBDG01's fault tables (covers 281 of the 338
+  members; the hand-verified `crossref::CROSSREF` gist is preferred where it exists). The column is a
+  table cell, so it was read from the PDF's table geometry, not the flat `pdftotext` stream, which
+  interleaves the columns and garbles the text. The extraction used a **one-time `pdfplumber` dev
+  probe against the owner's local `17OBDG01 Hybrid Diagnostics.pdf` (sha256 `06db764e…`)**; per
+  project policy `pdfplumber` is **not** carried as a dependency and the probe is not committed, so
+  this file is a vendored artifact rather than one a committed tool regenerates. A `pdftotext`-only
+  heuristic was evaluated and rejected: it reproduces the clean cells for only ~84% of rows and
+  silently garbles the rest, which `tests/counts.rs` would not catch. Each gist is still a gist; the
+  authoritative monitor text is the full 17OBDG01 section, reachable through `gm_*` (`gm_read`). GM's
+  complete per-code monitor-criteria text remains out of scope (`ROADMAP.md`).
 
 ## Relationship to the siblings
 

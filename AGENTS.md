@@ -33,7 +33,11 @@ APK and is run with `python -I tools/extract_dtc_table.py <base.apk> data/dtc_na
    primary document by `tools/extract_obdg01_membership.py` (a code is a member when its DTC token
    appears in `17OBDG01`), its count asserted in `tests/counts.rs`; do not hand-add or remove a code
    to flip its `17OBDG01` membership, re-run the tool against the source. A code's membership is
-   `true`/`false` from that derivation, never guessed.
+   `true`/`false` from that derivation, never guessed. `data/obdg01_notes.json` (a one-line GM
+   monitor gist per member) is a **vendored** extraction from 17OBDG01's table cells, taken once with
+   a `pdfplumber` dev probe that is deliberately not committed (`docs/sources.md`); there is no
+   committed regenerator and `pdfplumber` is not a dependency, so do not expect a tool to rebuild it,
+   do not hand-write a monitor gist into it, and keep its keys a subset of the member list.
 3. **No owner personal data.** DTC code/description strings only. No VIN, order id, phone, email or
    vehicle id enters this tree; a test enforces it. The APK stays outside the repository and is read
    in isolated mode (`python -I`) with the path passed as an argument.
