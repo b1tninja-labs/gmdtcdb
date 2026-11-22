@@ -1,15 +1,18 @@
 //! The documented app <-> 17OBDG01 cross-reference and the authoritative aggregate counts.
 //!
-//! The full 841-code name table is embedded from `data/dtc_names.json`. This module adds the part
-//! that must be *sourced*, not computed: which codes GM's `17OBDG01 Hybrid Diagnostics`
-//! powertrain-certification document carries, and a one-line gist of the GM monitor for each. Both
-//! come from the spot-verified ~50-row table in `volt` `docs/GM-DTC-REFERENCE.md`; see
-//! `docs/sources.md`.
+//! The full 841-code name table is embedded from `data/dtc_names.json`. This module holds two
+//! things that must be *sourced*, not computed: the aggregate counts, and a one-line gist of the GM
+//! monitor for a spot-verified subset of codes.
 //!
-//! For the ~338 codes present in both sources, only this documented subset is confirmed one by
-//! one; the exact membership of the rest is not asserted here (a code outside this subset has an
-//! unknown `17OBDG01` membership). The per-prefix totals below *are* asserted and are checked by a
-//! test, so the dataset's scale can never silently drift from the source.
+//! The exact per-code `17OBDG01` membership is no longer limited to a spot-verified subset: it is
+//! derived from GM's `17OBDG01 Hybrid Diagnostics` itself and embedded in `data/obdg01_members.json`
+//! (every app code whose DTC token appears in that document; see `tools/extract_obdg01_membership.py`
+//! and `docs/sources.md`). That derivation reproduces the per-prefix totals below *exactly* — the
+//! document carries [`OBDG01_FAULT_CODE_TOTAL`] distinct DTC tokens, [`IN_BOTH_TOTAL`] of them shared
+//! with the app table — so the primary source now confirms the `volt` `docs/GM-DTC-REFERENCE.md`
+//! figures these constants were first taken from. The `CROSSREF` table below adds the monitor gist
+//! for a representative spot-verified subset; the app name is joined from the embedded table, not
+//! duplicated here. A test asserts the totals, so the dataset's scale can never silently drift.
 
 /// A per-prefix count: the leading letter and how many codes carry it.
 pub type PrefixCount = (char, u32);
@@ -19,14 +22,17 @@ pub const APP_DTC_COUNTS: [PrefixCount; 4] = [('P', 309), ('B', 139), ('C', 63),
 /// Total codes in the app DTC-name table.
 pub const APP_DTC_TOTAL: u32 = 841;
 
-/// 17OBDG01 distinct-fault-code per-prefix counts, from `volt` `docs/GM-DTC-REFERENCE.md`.
+/// 17OBDG01 distinct-fault-code per-prefix counts. First taken from `volt`
+/// `docs/GM-DTC-REFERENCE.md`; now reproduced from GM `17OBDG01 Hybrid Diagnostics` by
+/// `tools/extract_obdg01_membership.py` (distinct DTC tokens in the document).
 pub const OBDG01_FAULT_CODE_COUNTS: [PrefixCount; 4] =
     [('P', 1442), ('C', 80), ('U', 64), ('B', 3)];
 /// Total distinct fault codes documented in 17OBDG01.
 pub const OBDG01_FAULT_CODE_TOTAL: u32 = 1589;
 
-/// Per-prefix counts of codes present in BOTH sources (B is ~0: the app's body/airbag codes are
-/// disjoint from the powertrain certification document).
+/// Per-prefix counts of codes present in BOTH sources — the exact intersection embedded in
+/// `data/obdg01_members.json` (B is 0: the app's body/airbag codes are disjoint from the powertrain
+/// certification document).
 pub const IN_BOTH_COUNTS: [PrefixCount; 4] = [('P', 269), ('U', 49), ('C', 20), ('B', 0)];
 /// Total codes documented as present in both sources.
 pub const IN_BOTH_TOTAL: u32 = 338;

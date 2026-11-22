@@ -28,8 +28,8 @@ gmdtcdb decode 0a7f      # -> P0A7F
 ```
 
 `get` prints a code's app name, its category and whether GM's `17OBDG01` documents it (`in
-17OBDG01` / `not in 17OBDG01` / `membership not documented` for codes outside the spot-verified
-subset — no guesses). `counts` prints the dataset totals beside the source aggregate counts.
+17OBDG01` / `not in 17OBDG01`, known for every code). `counts` prints the dataset totals beside the
+source aggregate counts.
 
 ## Library
 
@@ -42,8 +42,9 @@ let powertrain = db.by_category(gmdtcdb::Category::Powertrain);
 let present = db.in_17obdg01();       // the documented-present subset
 ```
 
-`in_17obdg01` is `Option<bool>`: `Some(true)` / `Some(false)` only for the spot-verified codes,
-`None` where membership is not individually documented — nothing is guessed.
+`in_17obdg01` is a `bool`, resolved for every code from the `data/obdg01_members.json` membership
+list that `tools/extract_obdg01_membership.py` derives from GM `17OBDG01` itself — nothing is
+guessed. `gm_note` carries a one-line GM monitor gist only for the spot-verified subset.
 
 ## Provenance and scope
 

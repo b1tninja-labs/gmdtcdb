@@ -31,10 +31,19 @@ the owner holds. Nothing here came from a live vehicle; the crate opens no bus a
   - `17OBDG01` distinct fault codes: **1589** (P 1442, C 80, U 64, B 3)
   - codes present in **both**: **338** (P 269, U 49, C 20; B ≈ 0)
   Each count is asserted by `tests/counts.rs`, so the dataset cannot silently drift from the source.
-- **GM `17OBDG01 Hybrid Diagnostics`** (2017, OBD Group 1A — Chevrolet Volt). GM's own
-  monitor-strategy / malfunction-criteria reference, available through the `primarysource` `gm_*`
-  tools. Only a one-line gist per documented code is carried here; the per-code monitor text and the
-  full 338-code membership join are deferred (`ROADMAP.md`).
+- **GM `17OBDG01 Hybrid Diagnostics`** (2017, OBD Group 1A — Chevrolet Volt; sha256
+  `06db764e…52604842`). GM's own monitor-strategy / malfunction-criteria reference, available through
+  the `primarysource` `gm_*` tools. This is the authority for the **per-code membership join**, not
+  just the aggregate counts: `tools/extract_obdg01_membership.py` reads the document's sha256-stamped
+  extraction (`$PRIMARYSOURCE_HOME/gm/extracted/17OBDG01-hybrid.json`) and takes every app code whose
+  DTC token (letter + four hex digits) appears in a section title or body. That yields the **1589**
+  distinct 17OBDG01 tokens and the **338** shared with the app table — reproducing the `volt` counts
+  above from the primary source — and writes the 338 shared codes to `data/obdg01_members.json`, which
+  the crate embeds so `Database` resolves `in_17obdg01` (`true`/`false`) for every code. A code is a
+  member when it is *documented in* 17OBDG01, even where it has no summary-table section of its own
+  (e.g. `P0C04`, carried inside a neighbouring section). Still deferred (`ROADMAP.md`): GM's full
+  per-code monitor text — only a one-line gist for the spot-verified `crossref::CROSSREF` subset is
+  carried here.
 
 ## Relationship to the siblings
 

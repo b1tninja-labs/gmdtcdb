@@ -28,8 +28,12 @@ APK and is run with `python -I tools/extract_dtc_table.py <base.apk> data/dtc_na
 2. **The dataset is extracted, not invented.** `data/dtc_names.json` is the app's own `classes.dex`
    string table, reproduced by `tools/extract_dtc_table.py`, and embedded with `include_str!`. Its
    row count and per-prefix counts are asserted against the documented 841 (`tests/counts.rs`). Do
-   not hand-edit a code or a description into the data file; re-run the extractor. Do not fabricate a
-   code's `17OBDG01` membership the source does not document — leave it `None`.
+   not hand-edit a code or a description into the data file; re-run the extractor. Likewise
+   `data/obdg01_members.json` — the 338 app codes present in GM `17OBDG01` — is derived from the
+   primary document by `tools/extract_obdg01_membership.py` (a code is a member when its DTC token
+   appears in `17OBDG01`), its count asserted in `tests/counts.rs`; do not hand-add or remove a code
+   to flip its `17OBDG01` membership, re-run the tool against the source. A code's membership is
+   `true`/`false` from that derivation, never guessed.
 3. **No owner personal data.** DTC code/description strings only. No VIN, order id, phone, email or
    vehicle id enters this tree; a test enforces it. The APK stays outside the repository and is read
    in isolated mode (`python -I`) with the path passed as an argument.

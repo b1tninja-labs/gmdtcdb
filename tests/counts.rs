@@ -10,9 +10,14 @@ use gmdtcdb::crossref;
 use gmdtcdb::model;
 
 const DTC_NAMES_JSON: &str = include_str!("../data/dtc_names.json");
+const OBDG01_MEMBERS_JSON: &str = include_str!("../data/obdg01_members.json");
 
 fn name_table() -> BTreeMap<String, String> {
     serde_json::from_str(DTC_NAMES_JSON).expect("data/dtc_names.json is a string map")
+}
+
+fn members() -> Vec<String> {
+    serde_json::from_str(OBDG01_MEMBERS_JSON).expect("data/obdg01_members.json is a string array")
 }
 
 fn total(counts: &[crossref::PrefixCount]) -> u32 {
@@ -55,6 +60,33 @@ fn the_in_both_count_constants_are_internally_consistent() {
 #[test]
 fn the_embedded_data_file_has_the_documented_row_count() {
     assert_eq!(name_table().len(), crossref::APP_DTC_TOTAL as usize);
+}
+
+#[test]
+fn the_embedded_membership_file_matches_the_in_both_counts() {
+    let members = members();
+    assert_eq!(members.len(), crossref::IN_BOTH_TOTAL as usize);
+    for (letter, expected) in crossref::IN_BOTH_COUNTS {
+        let got = members.iter().filter(|c| c.starts_with(letter)).count();
+        assert_eq!(got, expected as usize, "prefix {letter}");
+    }
+}
+
+#[test]
+fn every_membership_code_is_a_display_code_in_the_name_table() {
+    // The membership list is the app codes present in 17OBDG01: each must be a well-formed display
+    // code the app table actually ships, sorted and unique.
+    let table = name_table();
+    let members = members();
+    let mut previous: Option<&String> = None;
+    for code in &members {
+        assert!(model::is_display_code(code), "not a display code: {code}");
+        assert!(table.contains_key(code), "not in the app table: {code}");
+        if let Some(prev) = previous {
+            assert!(prev < code, "members not sorted/unique at {code}");
+        }
+        previous = Some(code);
+    }
 }
 
 #[test]

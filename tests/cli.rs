@@ -21,10 +21,11 @@ fn format_record_marks_a_documented_absent_code() {
 }
 
 #[test]
-fn format_record_marks_an_undocumented_code() {
+fn format_record_marks_an_absent_code_without_a_gist() {
     let db = Database::load();
     let out = cli::format_record(db.get("B0013").unwrap());
-    assert!(out.contains("membership not documented"));
+    assert!(out.contains("not in 17OBDG01"));
+    assert!(!out.contains("GM monitor:"));
 }
 
 #[test]

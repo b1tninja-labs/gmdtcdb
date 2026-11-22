@@ -31,17 +31,17 @@ mirrors the DTC-format model independently so the dataset stands alone.
   test.
 - **`database`** — `Database::load` embeds and joins the table into `DtcRecord`s and offers the
   query interface: `get`, `by_category`, `in_17obdg01`, `not_in_17obdg01`, `counts_by_category`,
-  `iter`. `in_17obdg01` is `Option<bool>`: `Some` only for documented codes, `None` otherwise —
-  nothing is guessed.
+  `iter`. `in_17obdg01` is a `bool`, known for every code: the membership list in
+  `data/obdg01_members.json` (derived from GM `17OBDG01` by `tools/extract_obdg01_membership.py`)
+  decides it — nothing is guessed.
 - **`cli`** + the `gmdtcdb` binary — `get | list | counts | encode | decode`, a read-only query.
 
 ## 2. What this slice does not do
 
-- It does not assert the exact per-code membership of all ~338 codes present in both sources. Only
-  the ~46-row spot-verified subset is documented one by one; the full join needs a parsed `17OBDG01`
-  fault-code index (deferred — `ROADMAP.md`).
 - It does not carry GM's monitor-strategy / malfunction-criteria text per code (only a one-line gist
-  for the documented subset). That text is available through the `primarysource` `gm_*` tools.
+  for the ~46-row spot-verified subset in `crossref`). That text is available through the
+  `primarysource` `gm_*` tools (deferred — `ROADMAP.md`). The per-code *membership* join, by
+  contrast, is complete: `data/obdg01_members.json` carries all 338 codes present in both sources.
 - It opens no bus, implements no transport (that is `isotpkit`), and models no SecurityAccess. The
   live tool that consults this database is a separate crate.
 

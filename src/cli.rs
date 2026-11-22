@@ -7,23 +7,19 @@ use crate::crossref;
 use crate::database::{Database, DtcRecord};
 use crate::model::Category;
 
-/// The one-character flag for a record's 17OBDG01 coverage (`Y` / `-` / `?`).
+/// The one-character flag for a record's 17OBDG01 coverage (`Y` / `-`).
 #[must_use]
 pub fn coverage_flag(record: &DtcRecord) -> char {
-    match record.in_17obdg01 {
-        Some(true) => 'Y',
-        Some(false) => '-',
-        None => '?',
-    }
+    if record.in_17obdg01 { 'Y' } else { '-' }
 }
 
 /// The detailed rendering of one record, as `gmdtcdb get` prints it.
 #[must_use]
 pub fn format_record(record: &DtcRecord) -> String {
-    let coverage = match record.in_17obdg01 {
-        Some(true) => "in 17OBDG01",
-        Some(false) => "not in 17OBDG01",
-        None => "17OBDG01 membership not documented",
+    let coverage = if record.in_17obdg01 {
+        "in 17OBDG01"
+    } else {
+        "not in 17OBDG01"
     };
     let mut out = format!(
         "{}  {}\n  category: {}\n  {}",
@@ -57,7 +53,7 @@ pub fn format_list(db: &Database, category: Option<Category>, only_obdg01: bool)
                 continue;
             }
         }
-        if only_obdg01 && record.in_17obdg01 != Some(true) {
+        if only_obdg01 && !record.in_17obdg01 {
             continue;
         }
         lines.push(format_list_line(record));
